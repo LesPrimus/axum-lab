@@ -8,13 +8,19 @@ pub struct Bin {
     pub id: Uuid,
 }
 
+impl Default for Bin {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Bin {
     pub fn new() -> Self {
         Self { id: Uuid::new_v4() }
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct AppState {
     pub bins: RwLock<HashMap<Uuid, Bin>>,
 }

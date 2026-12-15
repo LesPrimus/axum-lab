@@ -5,6 +5,9 @@ members = ["webhook-inbox"]
 [workspace.dependencies]
 anyhow = "1.0.105"
 axum = "0.8.9"
+http-body-util = "0.1.5"
 serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 tokio = { version = "1.54.2", features = ["full"] }
+tower = { version = "0.5.3", features = ["util"] }
 uuid = { version = "1.29.3", features = ["v4", "serde"] }
