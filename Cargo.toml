@@ -3,6 +3,7 @@ resolver = "3"
 members = ["webhook-inbox"]
 
 [workspace.dependencies]
+anyhow = "1.0.105"
 axum = "0.8.9"
 serde = { version = "1.0.230", features = ["derive"] }
 tokio = { version = "1.54.2", features = ["full"] }
