@@ -1,6 +1,6 @@
 use serde::Serialize;
 use std::collections::HashMap;
-use std::sync::RwLock;
+use std::sync::{Arc, RwLock};
 use uuid::Uuid;
 
 #[derive(Clone, Debug, Serialize)]
@@ -20,15 +20,15 @@ impl Bin {
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct AppState {
-    pub bins: RwLock<HashMap<Uuid, Bin>>,
+    pub bins: Arc<RwLock<HashMap<Uuid, Bin>>>,
 }
 
 impl AppState {
     pub fn new() -> Self {
         Self {
-            bins: RwLock::new(HashMap::new()),
+            bins: Arc::new(RwLock::new(HashMap::new())),
         }
     }
 }

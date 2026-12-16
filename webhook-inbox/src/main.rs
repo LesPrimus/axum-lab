@@ -1,11 +1,10 @@
 use anyhow::Context;
 
-use std::sync::Arc;
 use webhook_inbox::{app, models::AppState};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    let app_state = Arc::new(AppState::default());
+    let app_state = AppState::default();
 
     let app = app(app_state);
 

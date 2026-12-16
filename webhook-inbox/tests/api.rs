@@ -1,14 +1,13 @@
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
-use std::sync::Arc;
 use tower::ServiceExt;
 use uuid::Uuid;
 use webhook_inbox::{app, models::AppState};
 
 #[tokio::test]
 async fn health_return_200() {
-    let app = app(Arc::new(AppState::default()));
+    let app = app(AppState::default());
 
     let response = app
         .oneshot(Request::get("/health").body(Body::empty()).unwrap())
@@ -20,7 +19,7 @@ async fn health_return_200() {
 
 #[tokio::test]
 async fn create_bin_return_id_and_store_it() {
-    let state = Arc::new(AppState::default());
+    let state = AppState::default();
     let app = app(state.clone());
 
     let response = app
