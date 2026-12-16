@@ -1,3 +1,4 @@
+use chrono::{DateTime, Utc};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
@@ -6,6 +7,7 @@ use uuid::Uuid;
 #[derive(Clone, Debug, Serialize)]
 pub struct Bin {
     pub id: Uuid,
+    pub requests: Vec<CapturedRequest>,
 }
 
 impl Default for Bin {
@@ -16,8 +18,20 @@ impl Default for Bin {
 
 impl Bin {
     pub fn new() -> Self {
-        Self { id: Uuid::new_v4() }
+        Self {
+            id: Uuid::new_v4(),
+            requests: Default::default(),
+        }
     }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct CapturedRequest {
+    pub method: String,
+    pub query: Option<String>,
+    pub headers: Vec<(String, String)>,
+    pub body: Vec<u8>,
+    pub timestamp: DateTime<Utc>,
 }
 
 #[derive(Debug, Default, Clone)]

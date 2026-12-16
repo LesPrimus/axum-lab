@@ -9,6 +9,7 @@ axum.workspace = true
 serde.workspace = true
 tokio.workspace = true
 uuid.workspace = true
+chrono.workspace = true
 
 [dev-dependencies]
 http-body-util.workspace = true
