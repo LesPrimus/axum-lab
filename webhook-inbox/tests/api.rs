@@ -3,6 +3,7 @@ use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
 use tower::ServiceExt;
 use uuid::Uuid;
+use webhook_inbox::models::Bin;
 use webhook_inbox::{app, models::AppState};
 
 #[tokio::test]
@@ -34,4 +35,44 @@ async fn create_bin_return_id_and_store_it() {
     let id: Uuid = json["id"].as_str().unwrap().parse().unwrap();
 
     assert!(state.bins.read().unwrap().contains_key(&id));
+}
+
+#[tokio::test]
+async fn get_bin_return_bin_if_found() {
+    let state = AppState::default();
+    let bin = Bin::default();
+    state.bins.write().unwrap().insert(bin.id, bin.clone());
+
+    let app = app(state);
+
+    let response = app
+        .oneshot(
+            Request::get(format!("/bins/{}", bin.id))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(json["id"], bin.id.to_string());
+}
+
+#[tokio::test]
+async fn get_bin_return_404_if_unknown() {
+    let app = app(AppState::default());
+
+    let response = app
+        .oneshot(
+            Request::get(format!("/bins/{}", Uuid::new_v4()))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
 }
