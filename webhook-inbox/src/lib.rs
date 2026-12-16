@@ -1,7 +1,9 @@
+use std::io::Read;
 use axum::extract::{Path, RawQuery, State};
 use axum::http::{HeaderMap, Method, StatusCode};
 use axum::routing::{any, get, post};
 use axum::{Json, Router};
+use axum::body::{Body, Bytes};
 use uuid::Uuid;
 
 pub mod models;
@@ -44,13 +46,28 @@ async fn capture(
     method: Method,
     RawQuery(q): RawQuery,
     headers: HeaderMap,
+    body: Bytes,
+
 ) -> StatusCode {
     let mut bins = state.bins.write().unwrap();
     let Some(bin) = bins.get_mut(&id) else {
         return StatusCode::NOT_FOUND;
     };
 
+    let headers: Vec<(String, String)> = headers
+        .iter()
+        .map(|(key, value)| {
+            (
+                key.to_string(),
+                String::from_utf8_lossy(value.as_bytes()).into_owned()
+            )
+        })
+        .collect();
+
+    let body= body.to_vec();
     dbg!(method.to_string());
     dbg!(q);
+    dbg!(headers);
+    dbg!(body);
     StatusCode::OK
 }

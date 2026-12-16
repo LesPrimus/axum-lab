@@ -87,8 +87,9 @@ async fn capture_extract_request_method() {
 
     let response = app
         .oneshot(
-            Request::get(format!("/in/{}", bin.id))
-                .body(Body::empty())
+            Request::post(format!("/in/{}", bin.id))
+                .header("foo", "bar")
+                .body(Body::from(serde_json::json!({"event": "push"}).to_string()))
                 .unwrap(),
         )
         .await
