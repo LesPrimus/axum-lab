@@ -76,3 +76,21 @@ async fn get_bin_return_404_if_unknown() {
 
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
 }
+
+#[tokio::test]
+async fn capture_extract_request_method() {
+    let bin = Bin::new();
+    let state = AppState::default();
+    state.bins.write().unwrap().insert(bin.id, bin.clone());
+
+    let app = app(state);
+
+    let response = app
+        .oneshot(
+            Request::get(format!("/in/{}", bin.id))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+}
