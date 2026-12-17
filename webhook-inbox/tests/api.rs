@@ -108,3 +108,37 @@ async fn capture_stores_request() {
     assert!(request.headers.contains(&("foo".into(), "bar".into())));
     assert_eq!(request.body, br#"{"event":"push"}"#);
 }
+
+#[tokio::test]
+async fn get_bin_returns_newest_requests_first() {
+    let bin = Bin::new();
+    let state = AppState::default();
+    state.bins.write().unwrap().insert(bin.id, bin.clone());
+    let app = app(state);
+
+    for n in 1..=2 {
+        app.clone()
+            .oneshot(
+                Request::post(format!("/in/{}?n={n}", bin.id))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+    }
+
+    let response = app
+        .oneshot(
+            Request::get(format!("/bins/{}", bin.id))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let body = response.into_body().collect().await.unwrap().to_bytes();
+    let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(json["requests"][0]["query"], "n=2");
+    assert_eq!(json["requests"][1]["query"], "n=1");
+}

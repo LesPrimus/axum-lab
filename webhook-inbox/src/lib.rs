@@ -33,10 +33,13 @@ async fn get_bin(
     Path(id): Path<Uuid>,
 ) -> Result<Json<Bin>, StatusCode> {
     let bins = state.bins.read().unwrap();
-    bins.get(&id)
+    let mut bin = bins
+        .get(&id)
         .cloned()
-        .map(Json)
-        .ok_or(StatusCode::NOT_FOUND)
+        .ok_or(StatusCode::NOT_FOUND)?;
+    bin.requests.reverse();
+
+    Ok(Json(bin))
 }
 
 async fn capture(
