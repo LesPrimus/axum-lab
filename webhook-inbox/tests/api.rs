@@ -142,3 +142,39 @@ async fn get_bin_returns_newest_requests_first() {
     assert_eq!(json["requests"][0]["query"], "n=2");
     assert_eq!(json["requests"][1]["query"], "n=1");
 }
+
+async fn captured_body_json(body: Body) -> serde_json::Value {
+    let bin = Bin::new();
+    let state = AppState::default();
+    state.bins.write().unwrap().insert(bin.id, bin.clone());
+    let app = app(state);
+
+    app.clone()
+        .oneshot(Request::post(format!("/in/{}", bin.id)).body(body).unwrap())
+        .await
+        .unwrap();
+
+    let response = app
+        .oneshot(
+            Request::get(format!("/bins/{}", bin.id))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    json["requests"][0]["body"].clone()
+}
+
+#[tokio::test]
+async fn utf8_body_is_returned_as_text() {
+    let body = captured_body_json(Body::from("héllo")).await;
+    assert_eq!(body, serde_json::json!({"encoding": "utf8", "data": "héllo"}));
+}
+
+#[tokio::test]
+async fn non_utf8_body_is_returned_as_base64() {
+    let body = captured_body_json(Body::from(vec![0xff, 0xfe, 0x00])).await;
+    assert_eq!(body, serde_json::json!({"encoding": "base64", "data": "//4A"}));
+}

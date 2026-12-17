@@ -1,5 +1,8 @@
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD as BASE64;
 use chrono::{DateTime, Utc};
-use serde::Serialize;
+use serde::ser::SerializeStruct;
+use serde::{Serialize, Serializer};
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 use axum::body::Bytes;
@@ -32,6 +35,8 @@ pub struct CapturedRequest {
     pub method: String,
     pub query: Option<String>,
     pub headers: Vec<(String, String)>,
+    /// Raw bytes, exactly as received. See [`serialize_body`] for the JSON form.
+    #[serde(serialize_with = "serialize_body")]
     pub body: Vec<u8>,
     pub timestamp: DateTime<Utc>,
 }
@@ -58,6 +63,24 @@ impl CapturedRequest {
             timestamp: Utc::now(),
         }
     }
+}
+
+/// Writes the body as `{"encoding": "utf8", "data": "<text>"}` when the bytes
+/// are valid UTF-8, and as `{"encoding": "base64", "data": "<base64>"}` otherwise,
+/// so binary bodies survive the trip through JSON without losing data.
+fn serialize_body<S: Serializer>(body: &[u8], serializer: S) -> Result<S::Ok, S::Error> {
+    let mut out = serializer.serialize_struct("Body", 2)?;
+    match std::str::from_utf8(body) {
+        Ok(text) => {
+            out.serialize_field("encoding", "utf8")?;
+            out.serialize_field("data", text)?;
+        }
+        Err(_) => {
+            out.serialize_field("encoding", "base64")?;
+            out.serialize_field("data", &BASE64.encode(body))?;
+        }
+    }
+    out.end()
 }
 
 #[derive(Debug, Default, Clone)]
