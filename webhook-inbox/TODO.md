@@ -4,20 +4,20 @@ Create a unique URL, store every request sent to it, and watch them arrive live.
 
 ## 1. In-memory API
 
-- [ ] `GET /health` returns 200
-- [ ] `POST /bins` creates a bin and returns its ID
-- [ ] `GET /bins/{id}` returns the bin and its captured requests
-- [ ] Unknown bin returns 404
-- [ ] Keep the data in a `HashMap` behind `Arc<RwLock<...>>`, passed with `State`
+- [x] `GET /health` returns 200
+- [x] `POST /bins` creates a bin and returns its ID
+- [x] `GET /bins/{id}` returns the bin and its captured requests
+- [x] Unknown bin returns 404
+- [x] Keep the data in a `HashMap` behind `Arc<RwLock<...>>`, passed with `State`
 
 **Done when:** you can create a bin and read it back with curl.
 
 ## 2. Capture requests
 
-- [ ] Accept any HTTP method on `/in/{id}`
-- [ ] Store method, query string, headers, body and time received
-- [ ] Handle bodies that aren't valid UTF-8
-- [ ] Return newest requests first
+- [x] Accept any HTTP method on `/in/{id}`
+- [x] Store method, query string, headers, body and time received
+- [x] Handle bodies that aren't valid UTF-8
+- [x] Return newest requests first
 
 **Done when:** a real webhook, or a curl `POST`, shows up in the bin.
 
