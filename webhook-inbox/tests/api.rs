@@ -170,11 +170,17 @@ async fn captured_body_json(body: Body) -> serde_json::Value {
 #[tokio::test]
 async fn utf8_body_is_returned_as_text() {
     let body = captured_body_json(Body::from("héllo")).await;
-    assert_eq!(body, serde_json::json!({"encoding": "utf8", "data": "héllo"}));
+    assert_eq!(
+        body,
+        serde_json::json!({"encoding": "utf8", "data": "héllo"})
+    );
 }
 
 #[tokio::test]
 async fn non_utf8_body_is_returned_as_base64() {
     let body = captured_body_json(Body::from(vec![0xff, 0xfe, 0x00])).await;
-    assert_eq!(body, serde_json::json!({"encoding": "base64", "data": "//4A"}));
+    assert_eq!(
+        body,
+        serde_json::json!({"encoding": "base64", "data": "//4A"})
+    );
 }

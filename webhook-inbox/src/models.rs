@@ -1,3 +1,5 @@
+use axum::body::Bytes;
+use axum::http::{HeaderMap, Method};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use chrono::{DateTime, Utc};
@@ -5,9 +7,7 @@ use serde::ser::SerializeStruct;
 use serde::{Serialize, Serializer};
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
-use axum::body::Bytes;
-use axum::http::{HeaderMap, Method};
-use uuid::{Uuid};
+use uuid::Uuid;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct Bin {
@@ -42,18 +42,16 @@ pub struct CapturedRequest {
 }
 
 impl CapturedRequest {
-    pub fn new(
-        method: &Method,
-        query: Option<String>,
-        headers: &HeaderMap,
-        body: &Bytes,
-    ) -> Self {
-        
+    pub fn new(method: &Method, query: Option<String>, headers: &HeaderMap, body: &Bytes) -> Self {
         let headers: Vec<(String, String)> = headers
             .iter()
             .map(|(key, value)| {
-                (key.to_string(), String::from_utf8_lossy(value.as_bytes()).into_owned())
-            }).collect();
+                (
+                    key.to_string(),
+                    String::from_utf8_lossy(value.as_bytes()).into_owned(),
+                )
+            })
+            .collect();
 
         Self {
             method: method.to_string(),

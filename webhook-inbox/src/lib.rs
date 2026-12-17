@@ -1,8 +1,8 @@
+use axum::body::Bytes;
 use axum::extract::{Path, RawQuery, State};
 use axum::http::{HeaderMap, Method, StatusCode};
 use axum::routing::{any, get, post};
 use axum::{Json, Router};
-use axum::body::{Bytes};
 use uuid::Uuid;
 
 pub mod models;
@@ -33,10 +33,7 @@ async fn get_bin(
     Path(id): Path<Uuid>,
 ) -> Result<Json<Bin>, StatusCode> {
     let bins = state.bins.read().unwrap();
-    let mut bin = bins
-        .get(&id)
-        .cloned()
-        .ok_or(StatusCode::NOT_FOUND)?;
+    let mut bin = bins.get(&id).cloned().ok_or(StatusCode::NOT_FOUND)?;
     bin.requests.reverse();
 
     Ok(Json(bin))
@@ -49,17 +46,11 @@ async fn capture(
     RawQuery(query): RawQuery,
     headers: HeaderMap,
     body: Bytes,
-
 ) -> Result<StatusCode, StatusCode> {
     let mut bins = state.bins.write().unwrap();
     let bin = bins.get_mut(&id).ok_or(StatusCode::NOT_FOUND)?;
 
-    let cr = CapturedRequest::new(
-        &method,
-        query,
-        &headers,
-        &body,
-    );
+    let cr = CapturedRequest::new(&method, query, &headers, &body);
     bin.requests.push(cr);
     Ok(StatusCode::OK)
 }
