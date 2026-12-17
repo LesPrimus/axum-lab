@@ -2,7 +2,9 @@ use chrono::{DateTime, Utc};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
-use uuid::Uuid;
+use axum::body::Bytes;
+use axum::http::{HeaderMap, Method};
+use uuid::{Uuid};
 
 #[derive(Clone, Debug, Serialize)]
 pub struct Bin {
@@ -32,6 +34,30 @@ pub struct CapturedRequest {
     pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
     pub timestamp: DateTime<Utc>,
+}
+
+impl CapturedRequest {
+    pub fn new(
+        method: &Method,
+        query: Option<String>,
+        headers: &HeaderMap,
+        body: &Bytes,
+    ) -> Self {
+        
+        let headers: Vec<(String, String)> = headers
+            .iter()
+            .map(|(key, value)| {
+                (key.to_string(), String::from_utf8_lossy(value.as_bytes()).into_owned())
+            }).collect();
+
+        Self {
+            method: method.to_string(),
+            query,
+            headers,
+            body: body.to_vec(),
+            timestamp: Utc::now(),
+        }
+    }
 }
 
 #[derive(Debug, Default, Clone)]

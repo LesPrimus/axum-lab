@@ -78,20 +78,33 @@ async fn get_bin_return_404_if_unknown() {
 }
 
 #[tokio::test]
-async fn capture_extract_request_method() {
+async fn capture_stores_request() {
     let bin = Bin::new();
     let state = AppState::default();
     state.bins.write().unwrap().insert(bin.id, bin.clone());
 
-    let app = app(state);
+    let app = app(state.clone());
+    let query = "foo=bar";
 
     let response = app
         .oneshot(
-            Request::post(format!("/in/{}", bin.id))
+            Request::post(format!("/in/{}?{query}", bin.id))
                 .header("foo", "bar")
                 .body(Body::from(serde_json::json!({"event": "push"}).to_string()))
                 .unwrap(),
         )
         .await
         .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let bins = state.bins.read().unwrap();
+    let captured = &bins[&bin.id].requests;
+    assert_eq!(captured.len(), 1);
+
+    let request = &captured[0];
+    assert_eq!(request.method, "POST");
+    assert_eq!(request.query.as_deref(), Some(query));
+    assert!(request.headers.contains(&("foo".into(), "bar".into())));
+    assert_eq!(request.body, br#"{"event":"push"}"#);
 }
