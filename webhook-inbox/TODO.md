@@ -26,8 +26,8 @@ Create a unique URL, store every request sent to it, and watch them arrive live.
 - [x] Run Postgres locally
 - [x] Read `DATABASE_URL` from the environment
 - [x] Write migrations for `bins` and `requests`
-- [ ] Replace the `HashMap` with a SQLx `PgPool`
-- [ ] Use `query!` or `query_as!` for compile-time checked SQL
+- [x] Replace the `HashMap` with a SQLx `PgPool`
+- [x] Use `query!` or `query_as!` for compile-time checked SQL
 - [ ] Add pagination to `GET /bins/{id}`
 
 **Done when:** data survives a restart.

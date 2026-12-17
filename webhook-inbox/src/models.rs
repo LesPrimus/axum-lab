@@ -5,8 +5,7 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use chrono::{DateTime, Utc};
 use serde::ser::SerializeStruct;
 use serde::{Serialize, Serializer};
-use std::collections::HashMap;
-use std::sync::{Arc, RwLock};
+use sqlx::PgPool;
 use uuid::Uuid;
 
 #[derive(Clone, Debug, Serialize)]
@@ -81,15 +80,13 @@ fn serialize_body<S: Serializer>(body: &[u8], serializer: S) -> Result<S::Ok, S:
     out.end()
 }
 
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Clone)]
 pub struct AppState {
-    pub bins: Arc<RwLock<HashMap<Uuid, Bin>>>,
+    pub pool: PgPool,
 }
 
 impl AppState {
-    pub fn new() -> Self {
-        Self {
-            bins: Arc::new(RwLock::new(HashMap::new())),
-        }
+    pub fn new(pool: PgPool) -> Self {
+        Self { pool }
     }
 }

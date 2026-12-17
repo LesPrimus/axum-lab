@@ -22,7 +22,7 @@ async fn main() -> anyhow::Result<()> {
         .await
         .context("Unable to run migrations")?;
 
-    let app_state = AppState::default();
+    let app_state = AppState::new(pool);
 
     let app = app(app_state);
 
