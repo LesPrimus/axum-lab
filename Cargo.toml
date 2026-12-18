@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["webhook-inbox"]
+members = ["sqlx-playground", "webhook-inbox"]
 
 [workspace.dependencies]
 anyhow = "1.0.105"

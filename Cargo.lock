@@ -1236,6 +1236,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sqlx-playground"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "dotenvy",
+ "sqlx",
+ "tokio",
+]
+
+[[package]]
 name = "sqlx-postgres"
 version = "0.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
