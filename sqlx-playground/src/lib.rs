@@ -2,6 +2,8 @@ use anyhow::Context;
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 
+pub mod models;
+
 const DATABASE_URL: &str = "DATABASE_URL";
 
 pub async fn connect() -> anyhow::Result<PgPool> {
