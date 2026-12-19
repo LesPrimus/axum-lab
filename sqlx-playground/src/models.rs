@@ -1,6 +1,7 @@
 use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, sqlx::Type)]
+#[derive(Debug, Serialize, Deserialize, sqlx::Type)]
 #[sqlx(type_name = "text", rename_all = "lowercase")]
 pub enum Plan {
     Free,
@@ -8,9 +9,9 @@ pub enum Plan {
     Business,
 }
 
-#[derive(Debug, sqlx::FromRow)]
+#[derive(Debug, Serialize, Deserialize, sqlx::FromRow)]
 pub struct Customer {
-    pub id: u64,
+    pub id: i64,
     pub email: String,
     pub name: String,
     pub plan: Plan,
