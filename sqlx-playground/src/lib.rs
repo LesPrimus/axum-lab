@@ -1,7 +1,9 @@
+use crate::models::Customer;
 use anyhow::Context;
-use axum::Router;
+use axum::extract::State;
 use axum::http::StatusCode;
 use axum::routing::get;
+use axum::{Json, Router};
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 use tokio::net::TcpListener;
@@ -35,6 +37,7 @@ pub async fn connect() -> anyhow::Result<PgPool> {
 pub fn app(state: AppState) -> Router {
     Router::new()
         .route("/health", get(health))
+        .route("/customers", get(customers))
         .with_state(state)
 }
 
@@ -48,4 +51,18 @@ pub async fn run(listener: TcpListener, pool: PgPool) -> anyhow::Result<()> {
 
 async fn health() -> StatusCode {
     StatusCode::OK
+}
+
+async fn customers(
+    State(state): State<AppState>,
+) -> Result<(StatusCode, Json<Vec<Customer>>), StatusCode> {
+    let customers = sqlx::query_as!(
+        Customer,
+        r#"SELECT id, email, name, plan AS "plan: _" , created_at FROM customers ORDER BY id"#
+    )
+    .fetch_all(&state.pool)
+    .await
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    Ok((StatusCode::OK, Json(customers)))
 }
