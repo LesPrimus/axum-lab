@@ -1,6 +1,4 @@
-mod common;
-
-use common::spawn_app;
+use crate::common::spawn_app;
 use sqlx::PgPool;
 
 #[sqlx::test]

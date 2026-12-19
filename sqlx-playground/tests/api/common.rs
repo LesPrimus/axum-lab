@@ -3,7 +3,7 @@ use tokio::net::TcpListener;
 
 pub struct TestApp {
     pub address: String,
-    // Each test file compiles this module separately and not all of them read the pool.
+    // No test reads the pool yet; drop this once one does.
     #[allow(dead_code)]
     pub db_pool: PgPool,
 }
