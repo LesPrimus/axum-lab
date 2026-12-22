@@ -11,6 +11,4 @@ tokio.workspace = true
 chrono.workspace = true
 serde.workspace = true
 axum.workspace = true
-
-[dev-dependencies]
 reqwest.workspace = true

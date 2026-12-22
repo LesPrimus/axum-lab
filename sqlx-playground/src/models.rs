@@ -17,3 +17,16 @@ pub struct Customer {
     pub plan: Plan,
     pub created_at: DateTime<Utc>,
 }
+
+
+#[derive(Debug, serde::Deserialize)]
+pub struct User {
+    pub id: u64,
+    pub email: String,
+}
+
+#[derive(Debug, serde::Deserialize)]
+pub struct Project {
+    pub id: u64,
+    pub name: String,
+}
