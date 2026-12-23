@@ -12,3 +12,5 @@ chrono.workspace = true
 serde.workspace = true
 axum.workspace = true
 reqwest.workspace = true
+thiserror.workspace = true
+url.workspace = true
