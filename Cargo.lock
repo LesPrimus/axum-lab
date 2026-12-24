@@ -81,11 +81,15 @@ dependencies = [
 name = "axum-basics"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "axum",
  "chrono",
+ "http-body-util",
  "serde",
+ "serde_json",
  "sqlx",
  "tokio",
+ "tower",
 ]
 
 [[package]]
