@@ -78,6 +78,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "axum-basics"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "serde",
+ "sqlx",
+ "tokio",
+]
+
+[[package]]
 name = "axum-core"
 version = "0.5.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
