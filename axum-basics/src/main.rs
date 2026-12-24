@@ -1,7 +1,7 @@
-use axum::{Json, Router};
 use axum::extract::Path;
 use axum::http::StatusCode;
 use axum::routing::get;
+use axum::{Json, Router};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -24,7 +24,7 @@ async fn plain() -> &'static str {
     "Hello"
 }
 
-async fn get_files(Path(path): Path<String>) ->String {
+async fn get_files(Path(path): Path<String>) -> String {
     path
 }
 
@@ -47,11 +47,7 @@ mod tests {
     use tower::ServiceExt;
 
     async fn get_body(response: Response) -> axum::body::Bytes {
-        response
-            .into_body()
-            .collect()
-            .await
-            .unwrap().to_bytes()
+        response.into_body().collect().await.unwrap().to_bytes()
     }
 
     #[tokio::test]
@@ -99,9 +95,12 @@ mod tests {
         let app = app();
         let response = app
             .oneshot(
-                Request::builder().uri("/no-content")
-                    .body(Body::empty()).unwrap()
-            ).await
+                Request::builder()
+                    .uri("/no-content")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::NO_CONTENT);
         let body = response.into_body().collect().await.unwrap().to_bytes();
@@ -113,11 +112,8 @@ mod tests {
         let app = app();
 
         let response = app
-            .oneshot(
-                Request::builder().uri("/json")
-                    .body(Body::empty())
-                    .unwrap()
-            ).await
+            .oneshot(Request::builder().uri("/json").body(Body::empty()).unwrap())
+            .await
             .unwrap();
 
         assert_eq!(response.status(), StatusCode::OK);
@@ -126,6 +122,5 @@ mod tests {
         let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
 
         assert_eq!(body, serde_json::json!({"Hello": "world"}));
-
     }
 }
