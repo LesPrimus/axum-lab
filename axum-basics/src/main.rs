@@ -1,5 +1,7 @@
+mod routes;
 mod run;
 mod state;
+
 use crate::run::run;
 
 const SERVER_ADDRESS: &'static str = "127.0.0.1:9090";

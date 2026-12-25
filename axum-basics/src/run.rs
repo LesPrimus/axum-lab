@@ -1,9 +1,12 @@
+use crate::routes::health;
 use crate::state::AppState;
 use axum::Router;
+use axum::routing::get;
 use sqlx::PgPool;
 
-pub fn app(state: AppState) -> Router {
-    Router::new().with_state(state)
+pub fn app(pool: PgPool) -> Router {
+    let state = AppState::new(pool);
+    Router::new().route("/", get(health)).with_state(state)
 }
 
 pub async fn run(database_url: impl AsRef<str>, address: impl AsRef<str>) {
@@ -11,8 +14,7 @@ pub async fn run(database_url: impl AsRef<str>, address: impl AsRef<str>) {
         .await
         .expect("Unable to connect to postgres");
 
-    let state = AppState::new(pool);
-    let app = app(state);
+    let app = app(pool);
 
     let address = address.as_ref();
     let listener = tokio::net::TcpListener::bind(address)
