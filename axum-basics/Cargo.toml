@@ -13,3 +13,4 @@ chrono.workspace = true
 anyhow.workspace = true
 http-body-util.workspace = true
 tower.workspace = true
+dotenvy.workspace = true

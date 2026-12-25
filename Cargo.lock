@@ -84,6 +84,7 @@ dependencies = [
  "anyhow",
  "axum",
  "chrono",
+ "dotenvy",
  "http-body-util",
  "serde",
  "serde_json",
