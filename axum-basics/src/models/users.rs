@@ -40,6 +40,33 @@ impl UserManager {
         .await?;
         Ok(user)
     }
+
+    pub async fn insert_users<N, E>(
+        &self,
+        users: impl IntoIterator<Item = (N, E)>,
+    ) -> anyhow::Result<Vec<User>>
+    where
+        N: AsRef<str>,
+        E: AsRef<str>,
+    {
+        let pairs: Vec<_> = users.into_iter().collect();
+        let (names, emails): (Vec<&str>, Vec<&str>) =
+            pairs.iter().map(|(n, e)| (n.as_ref(), e.as_ref())).unzip();
+
+        let users = sqlx::query_as!(
+            User,
+            r#"
+            INSERT INTO users (name, email)
+            SELECT * FROM UNNEST($1::text[], $2::text[])
+            RETURNING id, name, email, created_at;
+            "#,
+            &names[..] as &[&str],
+            &emails[..] as &[&str],
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        Ok(users)
+    }
 }
 
 #[derive(Debug, PartialEq, Serialize)]
