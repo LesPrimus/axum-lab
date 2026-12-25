@@ -114,4 +114,54 @@ mod tests {
         );
         assert_eq!(users, [user1, user2]);
     }
+
+    #[sqlx::test]
+    async fn test_create_users(pool: PgPool) {
+        let manager = UserManager::new(pool);
+        let pairs = [
+            ("user1".to_string(), "user1@email.com"),
+            ("user2".to_string(), "user2@email.com"),
+            ("user3".to_string(), "user3@email.com"),
+        ];
+
+        let mut users = manager.insert_users(pairs).await.unwrap();
+        users.sort_by_key(|user| user.id);
+
+        let got: Vec<(&str, &str)> = users
+            .iter()
+            .map(|user| (user.name.as_str(), user.email.as_str()))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("user1", "user1@email.com"),
+                ("user2", "user2@email.com"),
+                ("user3", "user3@email.com"),
+            ]
+        );
+        assert_eq!(manager.get_users().await.unwrap(), users);
+    }
+
+    #[sqlx::test]
+    async fn test_create_users_empty(pool: PgPool) {
+        let manager = UserManager::new(pool);
+
+        let users = manager
+            .insert_users(Vec::<(&str, &str)>::new())
+            .await
+            .unwrap();
+
+        assert!(users.is_empty());
+    }
+
+    #[sqlx::test]
+    async fn test_create_users_duplicate_email_inserts_nothing(pool: PgPool) {
+        let manager = UserManager::new(pool);
+
+        let result = manager
+            .insert_users([("user1", "same@email.com"), ("user2", "SAME@email.com")])
+            .await;
+        assert!(result.is_err());
+        assert!(manager.get_users().await.unwrap().is_empty());
+    }
 }
