@@ -1,4 +1,4 @@
-use crate::routes::health;
+use crate::routes::{get_users, health};
 use crate::state::AppState;
 use axum::Router;
 use axum::routing::get;
@@ -6,7 +6,10 @@ use sqlx::PgPool;
 
 pub fn app(pool: PgPool) -> Router {
     let state = AppState::new(pool);
-    Router::new().route("/", get(health)).with_state(state)
+    Router::new()
+        .route("/", get(health))
+        .route("/users", get(get_users))
+        .with_state(state)
 }
 
 pub async fn run(database_url: impl AsRef<str>, address: impl AsRef<str>) {

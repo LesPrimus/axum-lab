@@ -1,0 +1,90 @@
+use chrono::{DateTime, Utc};
+use serde::Serialize;
+use sqlx::PgPool;
+
+pub struct UserManager {
+    pool: PgPool,
+}
+
+impl UserManager {
+    pub fn new(pool: PgPool) -> Self {
+        Self { pool }
+    }
+
+    pub async fn get_users(&self) -> anyhow::Result<Vec<User>> {
+        let users = sqlx::query_as!(
+            User,
+            r#"
+            SELECT id, name, email, created_at FROM users ORDER BY id
+            "#
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        Ok(users)
+    }
+
+    pub async fn insert_user(
+        &self,
+        name: impl AsRef<str>,
+        email: impl AsRef<str>,
+    ) -> anyhow::Result<User> {
+        let user = sqlx::query_as!(
+            User,
+            r#"
+            INSERT INTO users (name, email) VALUES ($1, $2) RETURNING id, name, email, created_at
+            "#,
+            name.as_ref(),
+            email.as_ref(),
+        )
+        .fetch_one(&self.pool)
+        .await?;
+        Ok(user)
+    }
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+pub struct User {
+    id: i64,
+    name: String,
+    email: String,
+    created_at: DateTime<Utc>,
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::models::UserManager;
+    use sqlx::PgPool;
+
+    #[sqlx::test]
+    async fn test_create_user(pool: PgPool) {
+        let manager = UserManager::new(pool);
+        let user = manager.insert_user("name", "name@email.com").await.unwrap();
+        assert_eq!(user.name, "name");
+        assert_eq!(user.email, "name@email.com");
+    }
+
+    #[sqlx::test]
+    async fn test_get_users(pool: PgPool) {
+        let manager = UserManager::new(pool);
+        let user1 = manager
+            .insert_user("user1", "user1@email.com")
+            .await
+            .unwrap();
+        let user2 = manager
+            .insert_user("user2", "user2@email.com")
+            .await
+            .unwrap();
+
+        let users = manager.get_users().await.unwrap();
+
+        let got: Vec<(&str, &str)> = users
+            .iter()
+            .map(|u| (u.name.as_str(), u.email.as_str()))
+            .collect();
+        assert_eq!(
+            got,
+            [("user1", "user1@email.com"), ("user2", "user2@email.com")]
+        );
+        assert_eq!(users, [user1, user2]);
+    }
+}
