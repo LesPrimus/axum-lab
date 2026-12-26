@@ -11,6 +11,19 @@ impl UserManager {
         Self { pool }
     }
 
+    pub async fn get_user(&self, user_id: i64) -> anyhow::Result<Option<User>> {
+        let user = sqlx::query_as!(
+            User,
+            r#"
+            SELECT id, name, email, created_at FROM users WHERE id = $1;
+            "#,
+            user_id,
+        )
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(user)
+    }
+
     pub async fn get_users(&self) -> anyhow::Result<Vec<User>> {
         let users = sqlx::query_as!(
             User,
@@ -92,6 +105,24 @@ mod tests {
 
     fn get_fields<'a>(users: impl IntoIterator<Item = &'a User>) -> Vec<(&'a str, &'a str)> {
         project(users, |user| (user.name.as_str(), user.email.as_str()))
+    }
+
+    #[sqlx::test]
+    async fn test_get_user_success(pool: PgPool) {
+        let manager = UserManager::new(pool);
+        let user = manager.insert_user("foo", "foo@email.com").await.unwrap();
+
+        let fetched_user = manager.get_user(user.id).await.unwrap().unwrap();
+
+        assert_eq!(user, fetched_user);
+    }
+
+    #[sqlx::test]
+    async fn test_get_user_not_exists(pool: PgPool) {
+        let manager = UserManager::new(pool);
+
+        let fetched_user = manager.get_user(9999999).await.unwrap();
+        assert!(fetched_user.is_none());
     }
 
     #[sqlx::test]
