@@ -79,8 +79,20 @@ pub struct User {
 
 #[cfg(test)]
 mod tests {
+    use super::User;
     use crate::models::UserManager;
     use sqlx::PgPool;
+
+    fn project<'a, T>(
+        users: impl IntoIterator<Item = &'a User>,
+        f: impl FnMut(&'a User) -> T,
+    ) -> Vec<T> {
+        users.into_iter().map(f).collect()
+    }
+
+    fn get_fields<'a>(users: impl IntoIterator<Item = &'a User>) -> Vec<(&'a str, &'a str)> {
+        project(users, |user| (user.name.as_str(), user.email.as_str()))
+    }
 
     #[sqlx::test]
     async fn test_create_user(pool: PgPool) {
@@ -104,12 +116,8 @@ mod tests {
 
         let users = manager.get_users().await.unwrap();
 
-        let got: Vec<(&str, &str)> = users
-            .iter()
-            .map(|u| (u.name.as_str(), u.email.as_str()))
-            .collect();
         assert_eq!(
-            got,
+            get_fields(&users),
             [("user1", "user1@email.com"), ("user2", "user2@email.com")]
         );
         assert_eq!(users, [user1, user2]);
@@ -127,12 +135,8 @@ mod tests {
         let mut users = manager.insert_users(pairs).await.unwrap();
         users.sort_by_key(|user| user.id);
 
-        let got: Vec<(&str, &str)> = users
-            .iter()
-            .map(|user| (user.name.as_str(), user.email.as_str()))
-            .collect();
         assert_eq!(
-            got,
+            get_fields(&users),
             [
                 ("user1", "user1@email.com"),
                 ("user2", "user2@email.com"),
