@@ -1,3 +1,3 @@
 mod users;
 
-pub use users::{User, UserManager};
+pub use users::{CreateUser, User, UserManager};

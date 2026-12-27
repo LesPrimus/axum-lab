@@ -1,5 +1,5 @@
 use chrono::{DateTime, Utc};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
 pub struct UserManager {
@@ -11,7 +11,7 @@ impl UserManager {
         Self { pool }
     }
 
-    pub async fn get_user(&self, user_id: i64) -> anyhow::Result<Option<User>> {
+    pub async fn get_user(&self, user_id: i64) -> Result<Option<User>, sqlx::Error> {
         let user = sqlx::query_as!(
             User,
             r#"
@@ -24,7 +24,7 @@ impl UserManager {
         Ok(user)
     }
 
-    pub async fn get_users(&self) -> anyhow::Result<Vec<User>> {
+    pub async fn get_users(&self) -> Result<Vec<User>, sqlx::Error> {
         let users = sqlx::query_as!(
             User,
             r#"
@@ -40,7 +40,7 @@ impl UserManager {
         &self,
         name: impl AsRef<str>,
         email: impl AsRef<str>,
-    ) -> anyhow::Result<User> {
+    ) -> Result<User, sqlx::Error> {
         let user = sqlx::query_as!(
             User,
             r#"
@@ -57,7 +57,7 @@ impl UserManager {
     pub async fn insert_users<N, E>(
         &self,
         users: impl IntoIterator<Item = (N, E)>,
-    ) -> anyhow::Result<Vec<User>>
+    ) -> Result<Vec<User>, sqlx::Error>
     where
         N: AsRef<str>,
         E: AsRef<str>,
@@ -88,6 +88,12 @@ pub struct User {
     pub name: String,
     pub email: String,
     pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct CreateUser {
+    pub name: String,
+    pub email: String,
 }
 
 #[cfg(test)]

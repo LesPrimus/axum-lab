@@ -1,4 +1,4 @@
-use crate::routes::{get_user, get_users, health};
+use crate::routes::{create_user, get_user, get_users, health};
 use crate::state::AppState;
 use axum::Router;
 use axum::routing::get;
@@ -8,7 +8,7 @@ pub fn app(pool: PgPool) -> Router {
     let state = AppState::new(pool);
     Router::new()
         .route("/", get(health))
-        .route("/users", get(get_users))
+        .route("/users", get(get_users).post(create_user))
         .route("/users/{user_id}", get(get_user))
         .with_state(state)
 }

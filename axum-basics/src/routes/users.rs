@@ -1,8 +1,9 @@
 use crate::api_error::ApiError;
-use crate::models::{User, UserManager};
+use crate::models::{CreateUser, User, UserManager};
 use crate::state::AppState;
 use axum::Json;
 use axum::extract::{Path, State};
+use axum::http::StatusCode;
 
 pub async fn get_users(State(app_state): State<AppState>) -> Result<Json<Vec<User>>, ApiError> {
     let user_manager = UserManager::new(app_state.pool.clone());
@@ -22,12 +23,22 @@ pub async fn get_user(
     Ok(Json(user))
 }
 
+pub async fn create_user(
+    State(app_state): State<AppState>,
+    Json(input): Json<CreateUser>,
+) -> Result<(StatusCode, Json<User>), ApiError> {
+    let user_manager = UserManager::new(app_state.pool.clone());
+    let user = user_manager.insert_user(input.name, input.email).await?;
+    Ok((StatusCode::CREATED, Json(user)))
+}
+
 #[cfg(test)]
 mod tests {
     use crate::models::UserManager;
+    use crate::routes::users::CreateUser;
     use crate::run::app;
     use axum::body::Body;
-    use axum::http::{Request, StatusCode};
+    use axum::http::{Request, StatusCode, header};
     use http_body_util::BodyExt;
     use serde_json::Value;
     use sqlx::PgPool;
@@ -129,5 +140,62 @@ mod tests {
             .unwrap();
 
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[sqlx::test]
+    async fn test_create_user(pool: PgPool) {
+        let user_manager = UserManager::new(pool.clone());
+        assert!(user_manager.get_users().await.unwrap().is_empty());
+
+        let payload = CreateUser {
+            name: "foo".to_string(),
+            email: "foo@email.com".to_string(),
+        };
+        let json_body = serde_json::to_string(&payload).unwrap();
+
+        let response = app(pool)
+            .oneshot(
+                Request::builder()
+                    .uri("/users")
+                    .method("POST")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(json_body))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::CREATED);
+        assert_eq!(user_manager.get_users().await.unwrap().len(), 1);
+
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(body["name"], "foo");
+        assert_eq!(body["email"], "foo@email.com");
+    }
+
+    #[sqlx::test]
+    async fn test_create_user_duplicate_email(pool: PgPool) {
+        let user_manager = UserManager::new(pool.clone());
+        user_manager
+            .insert_user("foo", "foo@email.com")
+            .await
+            .unwrap();
+
+        let body = serde_json::json!({"name": "bar", "email": "foo@email.com"});
+        let response = app(pool)
+            .oneshot(
+                Request::builder()
+                    .uri("/users")
+                    .method("POST")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(body.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::CONFLICT);
+        assert_eq!(user_manager.get_users().await.unwrap().len(), 1);
     }
 }
