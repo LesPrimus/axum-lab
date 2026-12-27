@@ -84,10 +84,10 @@ impl UserManager {
 
 #[derive(Debug, PartialEq, Serialize)]
 pub struct User {
-    id: i64,
-    name: String,
-    email: String,
-    created_at: DateTime<Utc>,
+    pub id: i64,
+    pub name: String,
+    pub email: String,
+    pub created_at: DateTime<Utc>,
 }
 
 #[cfg(test)]

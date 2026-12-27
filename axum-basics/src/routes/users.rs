@@ -1,18 +1,25 @@
-use crate::api_response::ApiResponse;
+use crate::api_error::ApiError;
 use crate::models::{User, UserManager};
 use crate::state::AppState;
-use axum::extract::State;
-use axum::http::StatusCode;
+use axum::Json;
+use axum::extract::{Path, State};
 
-pub async fn get_users(State(app_state): State<AppState>) -> Result<ApiResponse<User>, StatusCode> {
+pub async fn get_users(State(app_state): State<AppState>) -> Result<Json<Vec<User>>, ApiError> {
     let user_manager = UserManager::new(app_state.pool.clone());
-    match user_manager.get_users().await {
-        Ok(users) => Ok(ApiResponse::List(users)),
-        Err(e) => {
-            eprintln!("get_users: {e}");
-            Err(StatusCode::INTERNAL_SERVER_ERROR)
-        }
-    }
+    let users = user_manager.get_users().await?;
+    Ok(Json(users))
+}
+
+pub async fn get_user(
+    State(app_state): State<AppState>,
+    Path(user_id): Path<i64>,
+) -> Result<Json<User>, ApiError> {
+    let user_manager = UserManager::new(app_state.pool.clone());
+    let user = user_manager
+        .get_user(user_id)
+        .await?
+        .ok_or(ApiError::NotFound)?;
+    Ok(Json(user))
 }
 
 #[cfg(test)]
@@ -79,5 +86,48 @@ mod tests {
         assert_eq!(response.status(), StatusCode::OK);
         let body = response.into_body().collect().await.unwrap().to_bytes();
         assert_eq!(&body[..], b"[]");
+    }
+
+    #[sqlx::test]
+    async fn test_get_user(pool: PgPool) {
+        let user = UserManager::new(pool.clone())
+            .insert_user("foo", "foo@email.com")
+            .await
+            .unwrap();
+
+        let app = app(pool);
+
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/users/{}", user.id))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        let body: Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(body["id"], user.id);
+        assert_eq!(body["name"], user.name);
+        assert_eq!(body["email"], user.email);
+    }
+
+    #[sqlx::test]
+    async fn test_get_user_not_found(pool: PgPool) {
+        let response = app(pool)
+            .oneshot(
+                Request::builder()
+                    .uri("/users/9999999")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
     }
 }
