@@ -3,6 +3,7 @@ use crate::state::AppState;
 use axum::Router;
 use axum::routing::get;
 use sqlx::PgPool;
+use tower_http::trace::TraceLayer;
 
 pub fn app(pool: PgPool) -> Router {
     let state = AppState::new(pool);
@@ -10,6 +11,7 @@ pub fn app(pool: PgPool) -> Router {
         .route("/", get(health))
         .route("/users", get(get_users).post(create_user))
         .route("/users/{user_id}", get(get_user))
+        .layer(TraceLayer::new_for_http())
         .with_state(state)
 }
 

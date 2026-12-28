@@ -18,7 +18,7 @@ impl IntoResponse for ApiError {
                 StatusCode::CONFLICT.into_response()
             }
             Self::Database(e) => {
-                eprintln!("database error: {e}");
+                tracing::error!("database error: {e}");
                 StatusCode::INTERNAL_SERVER_ERROR.into_response()
             }
         }
