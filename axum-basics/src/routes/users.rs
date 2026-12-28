@@ -44,6 +44,10 @@ mod tests {
     use sqlx::PgPool;
     use tower::ServiceExt;
 
+    fn authed_request() -> axum::http::request::Builder {
+        Request::builder().header(header::AUTHORIZATION, "test")
+    }
+
     #[sqlx::test]
     async fn test_get_users(pool: PgPool) {
         UserManager::new(pool.clone())
@@ -53,12 +57,7 @@ mod tests {
         let app = app(pool);
 
         let response = app
-            .oneshot(
-                Request::builder()
-                    .uri("/users")
-                    .body(Body::empty())
-                    .unwrap(),
-            )
+            .oneshot(authed_request().uri("/users").body(Body::empty()).unwrap())
             .await
             .unwrap();
 
@@ -85,6 +84,18 @@ mod tests {
     #[sqlx::test]
     async fn test_get_users_empty(pool: PgPool) {
         let response = app(pool)
+            .oneshot(authed_request().uri("/users").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        assert_eq!(&body[..], b"[]");
+    }
+
+    #[sqlx::test]
+    async fn test_get_users_without_token(pool: PgPool) {
+        let response = app(pool)
             .oneshot(
                 Request::builder()
                     .uri("/users")
@@ -94,9 +105,7 @@ mod tests {
             .await
             .unwrap();
 
-        assert_eq!(response.status(), StatusCode::OK);
-        let body = response.into_body().collect().await.unwrap().to_bytes();
-        assert_eq!(&body[..], b"[]");
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     }
 
     #[sqlx::test]
@@ -110,7 +119,7 @@ mod tests {
 
         let response = app
             .oneshot(
-                Request::builder()
+                authed_request()
                     .uri(format!("/users/{}", user.id))
                     .body(Body::empty())
                     .unwrap(),
@@ -131,7 +140,7 @@ mod tests {
     async fn test_get_user_not_found(pool: PgPool) {
         let response = app(pool)
             .oneshot(
-                Request::builder()
+                authed_request()
                     .uri("/users/9999999")
                     .body(Body::empty())
                     .unwrap(),
@@ -155,7 +164,7 @@ mod tests {
 
         let response = app(pool)
             .oneshot(
-                Request::builder()
+                authed_request()
                     .uri("/users")
                     .method("POST")
                     .header(header::CONTENT_TYPE, "application/json")
@@ -185,7 +194,7 @@ mod tests {
         let body = serde_json::json!({"name": "bar", "email": "foo@email.com"});
         let response = app(pool)
             .oneshot(
-                Request::builder()
+                authed_request()
                     .uri("/users")
                     .method("POST")
                     .header(header::CONTENT_TYPE, "application/json")

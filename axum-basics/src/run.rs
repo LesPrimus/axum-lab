@@ -1,3 +1,4 @@
+use crate::middleware::auth_middleware;
 use crate::routes::{create_user, get_user, get_users, health};
 use crate::state::AppState;
 use axum::Router;
@@ -5,12 +6,18 @@ use axum::routing::get;
 use sqlx::PgPool;
 use tower_http::trace::TraceLayer;
 
+fn protected_endpoints(state: AppState) -> Router<AppState> {
+    Router::new()
+        .route("/users", get(get_users).post(create_user))
+        .route("/users/{user_id}", get(get_user))
+        .route_layer(axum::middleware::from_fn_with_state(state, auth_middleware))
+}
+
 pub fn app(pool: PgPool) -> Router {
     let state = AppState::new(pool);
     Router::new()
+        .merge(protected_endpoints(state.clone()))
         .route("/", get(health))
-        .route("/users", get(get_users).post(create_user))
-        .route("/users/{user_id}", get(get_user))
         .layer(TraceLayer::new_for_http())
         .with_state(state)
 }

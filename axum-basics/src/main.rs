@@ -1,4 +1,5 @@
 mod api_error;
+mod middleware;
 mod models;
 mod routes;
 mod run;
