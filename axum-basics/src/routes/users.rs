@@ -6,7 +6,7 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 
 pub async fn get_users(State(app_state): State<AppState>) -> Result<Json<Vec<User>>, ApiError> {
-    let user_manager = UserManager::new(app_state.pool.clone());
+    let user_manager = UserManager::new(app_state.pool);
     let users = user_manager.get_users().await?;
     Ok(Json(users))
 }
@@ -15,7 +15,7 @@ pub async fn get_user(
     State(app_state): State<AppState>,
     Path(user_id): Path<i64>,
 ) -> Result<Json<User>, ApiError> {
-    let user_manager = UserManager::new(app_state.pool.clone());
+    let user_manager = UserManager::new(app_state.pool);
     let user = user_manager
         .get_user(user_id)
         .await?
@@ -27,7 +27,7 @@ pub async fn create_user(
     State(app_state): State<AppState>,
     Json(input): Json<CreateUser>,
 ) -> Result<(StatusCode, Json<User>), ApiError> {
-    let user_manager = UserManager::new(app_state.pool.clone());
+    let user_manager = UserManager::new(app_state.pool);
     let user = user_manager.insert_user(input.name, input.email).await?;
     Ok((StatusCode::CREATED, Json(user)))
 }
