@@ -80,6 +80,32 @@ impl UserManager {
         .await?;
         Ok(users)
     }
+
+    pub async fn update_user(
+        &self,
+        user_id: i64,
+        name: Option<impl AsRef<str>>,
+        email: Option<impl AsRef<str>>,
+    ) -> Result<Option<User>, sqlx::Error> {
+        let name = name.as_ref().map(|item| item.as_ref());
+        let email = email.as_ref().map(|item| item.as_ref());
+        let updated = sqlx::query_as!(
+            User,
+            r#"
+            UPDATE users
+            SET name = COALESCE($2, name),
+                email = COALESCE($3, email)
+            WHERE id = $1
+            RETURNING id, name, email, created_at
+            "#,
+            user_id,
+            name,
+            email,
+        )
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(updated)
+    }
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -94,6 +120,12 @@ pub struct User {
 pub struct CreateUser {
     pub name: String,
     pub email: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct UpdateUser {
+    pub name: Option<String>,
+    pub email: Option<String>,
 }
 
 #[cfg(test)]

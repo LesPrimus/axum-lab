@@ -1,5 +1,5 @@
 use crate::api_error::ApiError;
-use crate::models::{CreateUser, User, UserManager};
+use crate::models::{CreateUser, UpdateUser, User, UserManager};
 use crate::state::AppState;
 use axum::Json;
 use axum::extract::{Path, State};
@@ -30,6 +30,19 @@ pub async fn create_user(
     let user_manager = UserManager::new(app_state.pool);
     let user = user_manager.insert_user(input.name, input.email).await?;
     Ok((StatusCode::CREATED, Json(user)))
+}
+
+pub async fn update_user(
+    State(app_state): State<AppState>,
+    Path(user_id): Path<i64>,
+    Json(input): Json<UpdateUser>,
+) -> Result<Json<User>, ApiError> {
+    let user_manager = UserManager::new(app_state.pool);
+    let updated = user_manager
+        .update_user(user_id, input.name.as_deref(), input.email.as_deref())
+        .await?
+        .ok_or(ApiError::NotFound)?;
+    Ok(Json(updated))
 }
 
 #[cfg(test)]
@@ -206,5 +219,52 @@ mod tests {
 
         assert_eq!(response.status(), StatusCode::CONFLICT);
         assert_eq!(user_manager.get_users().await.unwrap().len(), 1);
+    }
+
+    #[sqlx::test]
+    async fn test_update_user(pool: PgPool) {
+        let user_manager = UserManager::new(pool.clone());
+        let user = user_manager
+            .insert_user("foo", "foo@email.com")
+            .await
+            .unwrap();
+
+        let body = serde_json::json!({"name": "foo1"}).to_string();
+        let response = app(pool)
+            .oneshot(
+                authed_request()
+                    .uri(format!("/users/{}", user.id))
+                    .method("PATCH")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(body))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        let value: Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(value["id"], user.id);
+        assert_eq!(value["name"], "foo1");
+        assert_eq!(value["email"], user.email);
+    }
+
+    #[sqlx::test]
+    async fn test_update_user_not_found(pool: PgPool) {
+        let body = serde_json::json!({"name": "foo1"}).to_string();
+        let response = app(pool)
+            .oneshot(
+                authed_request()
+                    .uri("/users/999999")
+                    .method("PATCH")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(body))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
     }
 }
