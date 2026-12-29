@@ -4,6 +4,7 @@ members = ["axum-basics","sqlx-playground"]
 
 [workspace.dependencies]
 anyhow = "1.0.105"
+argon2 = "0.6.0"
 base64 = "0.23.1"
 axum = "0.8.9"
 http-body-util = "0.1.5"

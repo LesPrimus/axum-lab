@@ -1,3 +1,4 @@
+use crate::password::PasswordHash;
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use sqlx::PgPool;
@@ -40,14 +41,18 @@ impl UserManager {
         &self,
         name: impl AsRef<str>,
         email: impl AsRef<str>,
+        password_hash: Option<&PasswordHash>,
     ) -> Result<User, sqlx::Error> {
         let user = sqlx::query_as!(
             User,
             r#"
-            INSERT INTO users (name, email) VALUES ($1, $2) RETURNING id, name, email, created_at
+            INSERT INTO users (name, email, password_hash)
+            VALUES ($1, $2, $3)
+            RETURNING id, name, email, created_at
             "#,
             name.as_ref(),
             email.as_ref(),
+            password_hash.map(PasswordHash::as_str),
         )
         .fetch_one(&self.pool)
         .await?;
@@ -136,7 +141,10 @@ mod tests {
     #[sqlx::test]
     async fn test_get_user_success(pool: PgPool) {
         let manager = UserManager::new(pool);
-        let user = manager.insert_user("foo", "foo@email.com").await.unwrap();
+        let user = manager
+            .insert_user("foo", "foo@email.com", None)
+            .await
+            .unwrap();
 
         let fetched_user = manager.get_user(user.id).await.unwrap().unwrap();
 
@@ -154,7 +162,10 @@ mod tests {
     #[sqlx::test]
     async fn test_create_user(pool: PgPool) {
         let manager = UserManager::new(pool);
-        let user = manager.insert_user("name", "name@email.com").await.unwrap();
+        let user = manager
+            .insert_user("name", "name@email.com", None)
+            .await
+            .unwrap();
         assert_eq!(user.name, "name");
         assert_eq!(user.email, "name@email.com");
     }
@@ -163,11 +174,11 @@ mod tests {
     async fn test_get_users(pool: PgPool) {
         let manager = UserManager::new(pool);
         let user1 = manager
-            .insert_user("user1", "user1@email.com")
+            .insert_user("user1", "user1@email.com", None)
             .await
             .unwrap();
         let user2 = manager
-            .insert_user("user2", "user2@email.com")
+            .insert_user("user2", "user2@email.com", None)
             .await
             .unwrap();
 

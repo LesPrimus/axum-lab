@@ -1,6 +1,7 @@
 use crate::api_error::ApiError;
 use crate::models::{User, UserManager};
-use crate::requests::{CreateUser, UpdateUser};
+use crate::password::PasswordHash;
+use crate::requests::{BulkCreateUser, CreateUser, UpdateUser};
 use crate::state::AppState;
 use crate::validators::ValidateJson;
 use axum::Json;
@@ -30,13 +31,16 @@ pub async fn create_user(
     ValidateJson(input): ValidateJson<CreateUser>,
 ) -> Result<(StatusCode, Json<User>), ApiError> {
     let user_manager = UserManager::new(app_state.pool);
-    let user = user_manager.insert_user(input.name, input.email).await?;
+    let password_hash = PasswordHash::new(input.password).await?;
+    let user = user_manager
+        .insert_user(input.name, input.email, Some(&password_hash))
+        .await?;
     Ok((StatusCode::CREATED, Json(user)))
 }
 
 pub async fn create_users(
     State(app_state): State<AppState>,
-    ValidateJson(input): ValidateJson<Vec<CreateUser>>,
+    ValidateJson(input): ValidateJson<Vec<BulkCreateUser>>,
 ) -> Result<(StatusCode, Json<Vec<User>>), ApiError> {
     let user_manager = UserManager::new(app_state.pool);
     let users = user_manager
@@ -61,7 +65,6 @@ pub async fn update_user(
 #[cfg(test)]
 mod tests {
     use crate::models::UserManager;
-    use crate::requests::CreateUser;
     use crate::run::app;
     use axum::body::Body;
     use axum::http::{Request, StatusCode, header};
@@ -69,6 +72,8 @@ mod tests {
     use serde_json::{Value, json};
     use sqlx::PgPool;
     use tower::ServiceExt;
+
+    const PASSWORD: &str = "correct horse battery";
 
     fn authed_request() -> axum::http::request::Builder {
         Request::builder().header(header::AUTHORIZATION, "test")
@@ -137,7 +142,7 @@ mod tests {
     #[sqlx::test]
     async fn test_get_user(pool: PgPool) {
         let user = UserManager::new(pool.clone())
-            .insert_user("foo", "foo@email.com")
+            .insert_user("foo", "foo@email.com", None)
             .await
             .unwrap();
 
@@ -182,13 +187,10 @@ mod tests {
         let user_manager = UserManager::new(pool.clone());
         assert!(user_manager.get_users().await.unwrap().is_empty());
 
-        let payload = CreateUser {
-            name: "foo".to_string(),
-            email: "foo@email.com".to_string(),
-        };
-        let json_body = serde_json::to_string(&payload).unwrap();
+        let json_body =
+            json!({"name": "foo", "email": "foo@email.com", "password": PASSWORD}).to_string();
 
-        let response = app(pool)
+        let response = app(pool.clone())
             .oneshot(
                 authed_request()
                     .uri("/users")
@@ -207,17 +209,27 @@ mod tests {
         let body: Value = serde_json::from_slice(&body).unwrap();
         assert_eq!(body["name"], "foo");
         assert_eq!(body["email"], "foo@email.com");
+        assert!(body.get("password").is_none());
+        assert!(body.get("password_hash").is_none());
+
+        let stored = sqlx::query_scalar!("SELECT password_hash FROM users")
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(stored.starts_with("$argon2id$"));
     }
 
     #[sqlx::test]
     async fn test_create_user_duplicate_email(pool: PgPool) {
         let user_manager = UserManager::new(pool.clone());
         user_manager
-            .insert_user("foo", "foo@email.com")
+            .insert_user("foo", "foo@email.com", None)
             .await
             .unwrap();
 
-        let body = serde_json::json!({"name": "bar", "email": "foo@email.com"});
+        let body =
+            serde_json::json!({"name": "bar", "email": "foo@email.com", "password": PASSWORD});
         let response = app(pool)
             .oneshot(
                 authed_request()
@@ -238,7 +250,7 @@ mod tests {
     async fn test_update_user(pool: PgPool) {
         let user_manager = UserManager::new(pool.clone());
         let user = user_manager
-            .insert_user("foo", "foo@email.com")
+            .insert_user("foo", "foo@email.com", None)
             .await
             .unwrap();
 
@@ -366,11 +378,24 @@ mod tests {
             ),
             ("foo", "nope", "email: must be a valid email"),
         ] {
-            let body = json!({"name": name, "email": email});
+            let body = json!({"name": name, "email": email, "password": PASSWORD});
             let (status, body) = send_json(pool.clone(), "POST", "/users", body).await;
 
             assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
             assert_eq!(body, expected);
+        }
+        assert!(UserManager::new(pool).get_users().await.unwrap().is_empty());
+    }
+
+    #[sqlx::test]
+    async fn test_create_user_invalid_password(pool: PgPool) {
+        for password in ["x".repeat(11), "x".repeat(129)] {
+            let body = json!({"name": "foo", "email": "foo@email.com", "password": password});
+            let (status, body) = send_json(pool.clone(), "POST", "/users", body).await;
+
+            assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+            // An exact match also proves the password isn't echoed back.
+            assert_eq!(body, "password: must be 12 to 128 characters");
         }
         assert!(UserManager::new(pool).get_users().await.unwrap().is_empty());
     }
@@ -391,7 +416,10 @@ mod tests {
     #[sqlx::test]
     async fn test_update_user_invalid(pool: PgPool) {
         let manager = UserManager::new(pool.clone());
-        let user = manager.insert_user("foo", "foo@email.com").await.unwrap();
+        let user = manager
+            .insert_user("foo", "foo@email.com", None)
+            .await
+            .unwrap();
         let uri = format!("/users/{}", user.id);
 
         for (body, expected) in [

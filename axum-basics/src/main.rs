@@ -1,6 +1,7 @@
 mod api_error;
 mod middleware;
 mod models;
+mod password;
 mod requests;
 mod routes;
 mod run;

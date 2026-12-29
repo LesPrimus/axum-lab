@@ -1,3 +1,4 @@
+use crate::password::HashError;
 use axum::extract::rejection::JsonRejection;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
@@ -16,6 +17,9 @@ pub enum ApiError {
 
     #[error("validation failed: {0}")]
     Validation(#[from] ValidationErrors),
+
+    #[error("password error: {0}")]
+    Password(#[from] HashError),
 }
 
 impl IntoResponse for ApiError {
@@ -27,6 +31,10 @@ impl IntoResponse for ApiError {
             }
             Self::Database(e) => {
                 tracing::error!("database error: {e}");
+                StatusCode::INTERNAL_SERVER_ERROR.into_response()
+            }
+            Self::Password(e) => {
+                tracing::error!("password error: {e}");
                 StatusCode::INTERNAL_SERVER_ERROR.into_response()
             }
             Self::Json(rejection) => rejection.into_response(),
