@@ -1,14 +1,15 @@
 use crate::middleware::auth_middleware;
-use crate::routes::{create_user, get_user, get_users, health, update_user};
+use crate::routes::{create_user, create_users, get_user, get_users, health, update_user};
 use crate::state::AppState;
 use axum::Router;
-use axum::routing::get;
+use axum::routing::{get, post};
 use sqlx::PgPool;
 use tower_http::trace::TraceLayer;
 
 fn protected_endpoints(state: AppState) -> Router<AppState> {
     Router::new()
         .route("/users", get(get_users).post(create_user))
+        .route("/users/bulk-create", post(create_users))
         .route("/users/{user_id}", get(get_user).patch(update_user))
         .route_layer(axum::middleware::from_fn_with_state(state, auth_middleware))
 }

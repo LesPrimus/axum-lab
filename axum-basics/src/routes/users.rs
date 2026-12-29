@@ -32,6 +32,17 @@ pub async fn create_user(
     Ok((StatusCode::CREATED, Json(user)))
 }
 
+pub async fn create_users(
+    State(app_state): State<AppState>,
+    Json(input): Json<Vec<CreateUser>>,
+) -> Result<(StatusCode, Json<Vec<User>>), ApiError> {
+    let user_manager = UserManager::new(app_state.pool);
+    let users = user_manager
+        .insert_users(input.into_iter().map(|user| (user.name, user.email)))
+        .await?;
+    Ok((StatusCode::CREATED, Json(users)))
+}
+
 pub async fn update_user(
     State(app_state): State<AppState>,
     Path(user_id): Path<i64>,
@@ -266,5 +277,60 @@ mod tests {
             .unwrap();
 
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[sqlx::test]
+    async fn test_bulk_create_user(pool: PgPool) {
+        let body = serde_json::json!([
+            {"name": "foo", "email": "foo@email.com"},
+            {"name": "foo1", "email": "foo1@email.com"},
+        ])
+        .to_string();
+
+        let response = app(pool)
+            .oneshot(
+                authed_request()
+                    .uri("/users/bulk-create")
+                    .method("POST")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(body))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::CREATED);
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        let users: Vec<Value> = serde_json::from_slice(&body).unwrap();
+        assert_eq!(users.len(), 2);
+        assert_eq!(users[0]["name"], "foo");
+        assert_eq!(users[0]["email"], "foo@email.com");
+        assert_eq!(users[1]["name"], "foo1");
+        assert_eq!(users[1]["email"], "foo1@email.com");
+    }
+
+    #[sqlx::test]
+    async fn test_bulk_create_user_duplicate_email(pool: PgPool) {
+        let user_manager = UserManager::new(pool.clone());
+        let body = serde_json::json!([
+            {"name": "foo", "email": "foo@email.com"},
+            {"name": "bar", "email": "FOO@email.com"},
+        ])
+        .to_string();
+
+        let response = app(pool)
+            .oneshot(
+                authed_request()
+                    .uri("/users/bulk-create")
+                    .method("POST")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(body))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::CONFLICT);
+        assert!(user_manager.get_users().await.unwrap().is_empty());
     }
 }
