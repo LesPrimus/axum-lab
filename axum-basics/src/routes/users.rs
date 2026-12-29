@@ -1,5 +1,6 @@
 use crate::api_error::ApiError;
-use crate::models::{CreateUser, UpdateUser, User, UserManager};
+use crate::models::{User, UserManager};
+use crate::requests::{CreateUser, UpdateUser};
 use crate::state::AppState;
 use axum::Json;
 use axum::extract::{Path, State};
@@ -59,7 +60,7 @@ pub async fn update_user(
 #[cfg(test)]
 mod tests {
     use crate::models::UserManager;
-    use crate::routes::users::CreateUser;
+    use crate::requests::CreateUser;
     use crate::run::app;
     use axum::body::Body;
     use axum::http::{Request, StatusCode, header};
@@ -202,7 +203,7 @@ mod tests {
         assert_eq!(user_manager.get_users().await.unwrap().len(), 1);
 
         let body = response.into_body().collect().await.unwrap().to_bytes();
-        let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        let body: Value = serde_json::from_slice(&body).unwrap();
         assert_eq!(body["name"], "foo");
         assert_eq!(body["email"], "foo@email.com");
     }

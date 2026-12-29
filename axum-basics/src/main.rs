@@ -1,6 +1,7 @@
 mod api_error;
 mod middleware;
 mod models;
+mod requests;
 mod routes;
 mod run;
 mod state;
@@ -8,7 +9,7 @@ mod state;
 use crate::run::run;
 use tracing_subscriber::EnvFilter;
 
-const SERVER_ADDRESS: &'static str = "127.0.0.1:9090";
+const SERVER_ADDRESS: &str = "127.0.0.1:9090";
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
