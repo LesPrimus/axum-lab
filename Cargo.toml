@@ -29,3 +29,4 @@ sqlx = { version = "0.9.1", default-features = false, features = [
 ] }
 thiserror = "2.0.21"
 url = "2.5.9"
+validator = { version = "0.21", features = ["derive"] }

@@ -2,6 +2,7 @@ use crate::api_error::ApiError;
 use crate::models::{User, UserManager};
 use crate::requests::{CreateUser, UpdateUser};
 use crate::state::AppState;
+use crate::validators::ValidateJson;
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
@@ -26,7 +27,7 @@ pub async fn get_user(
 
 pub async fn create_user(
     State(app_state): State<AppState>,
-    Json(input): Json<CreateUser>,
+    ValidateJson(input): ValidateJson<CreateUser>,
 ) -> Result<(StatusCode, Json<User>), ApiError> {
     let user_manager = UserManager::new(app_state.pool);
     let user = user_manager.insert_user(input.name, input.email).await?;
@@ -35,7 +36,7 @@ pub async fn create_user(
 
 pub async fn create_users(
     State(app_state): State<AppState>,
-    Json(input): Json<Vec<CreateUser>>,
+    ValidateJson(input): ValidateJson<Vec<CreateUser>>,
 ) -> Result<(StatusCode, Json<Vec<User>>), ApiError> {
     let user_manager = UserManager::new(app_state.pool);
     let users = user_manager
@@ -47,7 +48,7 @@ pub async fn create_users(
 pub async fn update_user(
     State(app_state): State<AppState>,
     Path(user_id): Path<i64>,
-    Json(input): Json<UpdateUser>,
+    ValidateJson(input): ValidateJson<UpdateUser>,
 ) -> Result<Json<User>, ApiError> {
     let user_manager = UserManager::new(app_state.pool);
     let updated = user_manager
@@ -65,7 +66,7 @@ mod tests {
     use axum::body::Body;
     use axum::http::{Request, StatusCode, header};
     use http_body_util::BodyExt;
-    use serde_json::Value;
+    use serde_json::{Value, json};
     use sqlx::PgPool;
     use tower::ServiceExt;
 
@@ -333,5 +334,75 @@ mod tests {
 
         assert_eq!(response.status(), StatusCode::CONFLICT);
         assert!(user_manager.get_users().await.unwrap().is_empty());
+    }
+
+    async fn send_json(pool: PgPool, method: &str, uri: &str, body: Value) -> (StatusCode, String) {
+        let response = app(pool)
+            .oneshot(
+                authed_request()
+                    .method(method)
+                    .uri(uri)
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(body.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let status = response.status();
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        (status, String::from_utf8(body.to_vec()).unwrap())
+    }
+
+    #[sqlx::test]
+    async fn test_create_user_invalid(pool: PgPool) {
+        let too_long = "x".repeat(101);
+        for (name, email, expected) in [
+            ("", "foo@email.com", "name: must not be blank"),
+            ("   ", "foo@email.com", "name: must not be blank"),
+            (
+                &too_long,
+                "foo@email.com",
+                "name: must be at most 100 characters",
+            ),
+            ("foo", "nope", "email: must be a valid email"),
+        ] {
+            let body = json!({"name": name, "email": email});
+            let (status, body) = send_json(pool.clone(), "POST", "/users", body).await;
+
+            assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+            assert_eq!(body, expected);
+        }
+        assert!(UserManager::new(pool).get_users().await.unwrap().is_empty());
+    }
+
+    #[sqlx::test]
+    async fn test_bulk_create_user_invalid(pool: PgPool) {
+        let body = json!([
+            {"name": "foo", "email": "foo@email.com"},
+            {"name": "bar", "email": "nope"},
+        ]);
+        let (status, body) = send_json(pool.clone(), "POST", "/users/bulk-create", body).await;
+
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(body.contains("[1].email: must be a valid email"), "{body}");
+        assert!(UserManager::new(pool).get_users().await.unwrap().is_empty());
+    }
+
+    #[sqlx::test]
+    async fn test_update_user_invalid(pool: PgPool) {
+        let manager = UserManager::new(pool.clone());
+        let user = manager.insert_user("foo", "foo@email.com").await.unwrap();
+        let uri = format!("/users/{}", user.id);
+
+        for (body, expected) in [
+            (json!({"name": " "}), "name: must not be blank"),
+            (json!({"email": "nope"}), "email: must be a valid email"),
+        ] {
+            let (status, body) = send_json(pool.clone(), "PATCH", &uri, body).await;
+
+            assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+            assert_eq!(body, expected);
+        }
+        assert_eq!(manager.get_user(user.id).await.unwrap(), Some(user));
     }
 }

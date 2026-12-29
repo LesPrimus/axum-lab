@@ -5,6 +5,7 @@ mod requests;
 mod routes;
 mod run;
 mod state;
+mod validators;
 
 use crate::run::run;
 use tracing_subscriber::EnvFilter;

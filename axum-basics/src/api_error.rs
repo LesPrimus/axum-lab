@@ -1,13 +1,21 @@
+use axum::extract::rejection::JsonRejection;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use validator::ValidationErrors;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ApiError {
     #[error("Not Found.")]
     NotFound,
 
+    #[error("Invalid json: {0}")]
+    Json(#[from] JsonRejection),
+
     #[error("database error: {0}")]
     Database(#[from] sqlx::Error),
+
+    #[error("validation failed: {0}")]
+    Validation(#[from] ValidationErrors),
 }
 
 impl IntoResponse for ApiError {
@@ -20,6 +28,10 @@ impl IntoResponse for ApiError {
             Self::Database(e) => {
                 tracing::error!("database error: {e}");
                 StatusCode::INTERNAL_SERVER_ERROR.into_response()
+            }
+            Self::Json(rejection) => rejection.into_response(),
+            Self::Validation(e) => {
+                (StatusCode::UNPROCESSABLE_ENTITY, e.to_string()).into_response()
             }
         }
     }
