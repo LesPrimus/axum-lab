@@ -4,6 +4,8 @@
 //! cargo run -p claude-playground -- "How many users signed up this week?"
 //! cargo run -p claude-playground      # interactive, remembers the conversation
 //! ```
+//!
+//! Set `ASK_DB_MODEL`, for example to `claude-haiku-5-5`, to use another model.
 
 mod agent;
 mod db;
@@ -24,6 +26,9 @@ async fn main() -> anyhow::Result<()> {
         .await
         .context("unable to connect to postgres")?;
     let mut agent = Agent::new(anthropic::Client::from_env()?, db);
+    if let Ok(model) = std::env::var("ASK_DB_MODEL") {
+        agent = agent.model(model);
+    }
 
     let question = std::env::args().skip(1).collect::<Vec<_>>().join(" ");
     if !question.is_empty() {

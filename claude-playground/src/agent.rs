@@ -20,6 +20,8 @@ pub struct Agent {
 }
 
 impl Agent {
+    const DEFAULT_MODEL: Model = Model::ClaudeOpus5_6;
+
     pub fn new(client: Client, db: Db) -> Self {
         let system = format!(
             "You answer questions about the database of a todo app, using the tools provided. \
@@ -29,12 +31,19 @@ impl Agent {
             Utc::now().date_naive()
         );
         let mut params =
-            MessageCreateParams::new(Model::ClaudeOpus5_6, Vec::<MessageParam>::new(), MAX_TOKENS)
+            MessageCreateParams::new(Self::DEFAULT_MODEL, Vec::<MessageParam>::new(), MAX_TOKENS)
                 .system(system);
         for tool in tools::definitions() {
             params = params.add_tool(tool);
         }
         Self { client, db, params }
+    }
+
+    /// Replaces the default model.
+    #[must_use]
+    pub fn model(mut self, model: impl Into<Model>) -> Self {
+        self.params = self.params.model(model);
+        self
     }
 
     /// Answers one question. The conversation is only updated on success, so a failed question
@@ -127,6 +136,21 @@ mod tests {
         assert!(results[0].to_string().contains("count"));
         assert_eq!(results[1]["tool_use_id"], "b");
         assert_eq!(results[1]["is_error"], true);
+    }
+
+    #[sqlx::test(migrations = "../axum-basics/migrations")]
+    async fn the_model_can_be_replaced(pool: PgPool) {
+        let api = MockHttpClient::new();
+        let answer = reply("end_turn", json!([{ "type": "text", "text": "Hi" }]));
+        api.push_json(200, answer.clone()).push_json(200, answer);
+
+        let mut agent = Agent::new(api.client(), Db::new(pool));
+        agent.ask("first").await.unwrap();
+        let mut agent = agent.model("claude-haiku-5-5");
+        agent.ask("second").await.unwrap();
+
+        assert_eq!(body(&api, 0)["model"], "claude-opus-5-6");
+        assert_eq!(body(&api, 1)["model"], "claude-haiku-5-5");
     }
 
     #[sqlx::test(migrations = "../axum-basics/migrations")]
