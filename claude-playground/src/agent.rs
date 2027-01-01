@@ -1,13 +1,14 @@
 //! The agent loop: Claude asks for tools, we run them, until it has an answer.
 
+use crate::{db::Db, tools};
+use anthropic::types::messages::ToolResultBlockParam;
 use anthropic::{
     Client,
     types::messages::{ContentBlock, MessageCreateParams, MessageParam, Model, StopReason},
 };
 use anyhow::bail;
 use chrono::Utc;
-
-use crate::{db::Db, tools};
+use futures::{StreamExt, stream};
 
 const MAX_TURNS: usize = 10;
 const MAX_TOKENS: i64 = 16_000;
@@ -65,13 +66,14 @@ impl Agent {
                 Some(StopReason::ToolUse) => {
                     // Claude may ask for several tools at once. All the results go back together,
                     // in one user message.
-                    let mut results = Vec::new();
-                    for call in reply.tool_uses() {
-                        results.push(tools::run(&self.db, call).await);
-                    }
+                    let tool_results: Vec<ToolResultBlockParam> = stream::iter(reply.tool_uses())
+                        .map(|call| tools::run(&self.db, call))
+                        .buffered(4)
+                        .collect()
+                        .await;
                     params = params
                         .add_message(reply)
-                        .add_message(MessageParam::user(results));
+                        .add_message(MessageParam::user(tool_results));
                 }
                 Some(StopReason::EndTurn) => {
                     let answer = reply.text().to_string();

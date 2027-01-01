@@ -50,7 +50,7 @@ impl Db {
             .parse::<PgConnectOptions>()?
             .options([("default_transaction_read_only", "on")]);
         let pool = PgPoolOptions::new()
-            .max_connections(2)
+            .max_connections(4)
             .connect_with(options)
             .await?;
         Ok(Self { pool })
